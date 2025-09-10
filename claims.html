@@ -1,0 +1,400 @@
+%%html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MSME Claims Prototype (HTML)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --accent:#0f6cff;
+      --success:#16a34a; --warning:#f59e0b; --danger:#ef4444; --glass: rgba(15,108,255,0.08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#0f172a;line-height:1.45}
+    header{background:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6eefb}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#6b9bff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+    .title{font-weight:600}
+    nav button{background:transparent;border:1px solid transparent;padding:8px 12px;border-radius:8px;margin-left:6px;cursor:pointer}
+    nav button.active{background:var(--glass);border-color:rgba(15,108,255,0.12)}
+    .container{max-width:1100px;margin:28px auto;padding:0 18px}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(12, 40, 75, 0.06);margin-bottom:20px}
+    h2{margin:0 0 12px 0;font-size:18px}
+    p.lead{color:var(--muted);margin:0 0 12px 0}
+    .grid{display:grid;gap:16px}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    .grid.cols-2{grid-template-columns:repeat(2,1fr)}
+    .btn{display:inline-block;padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn.primary{background:var(--accent);color:#fff}
+    .btn.ghost{background:transparent;border:1px solid #e6eefb;color:var(--muted)}
+    .btn.success{background:var(--success);color:#fff}
+    .btn.warn{background:var(--warning);color:#fff}
+    .btn.danger{background:var(--danger);color:#fff}
+    input[type=file]{display:block}
+    textarea{width:100%;min-height:86px;padding:10px;border-radius:8px;border:1px solid #e6eefb;resize:vertical}
+    .placeholder{background:#f8fafc;border:1px dashed #e6eefb;padding:14px;border-radius:8px;color:var(--muted);text-align:center}
+    .stat{padding:10px;border-radius:8px;background:#f8fbff;border:1px solid #eef6ff;text-align:center}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;font-weight:600;font-size:12px}
+    .tag.red{background:rgba(239,68,68,0.12);color:var(--danger)}
+    .tag.green{background:rgba(16,163,127,0.12);color:var(--success)}
+    .video-preview{width:100%;height:220px;border-radius:8px;background:#06132a;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+    .video-preview video{width:100%;height:100%;object-fit:cover}
+    .audit {font-family:monospace;background:#0b1220;color:#bcd7ff;padding:10px;border-radius:8px;font-size:12px}
+    footer{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:900px){
+      .grid.cols-3{grid-template-columns:1fr}
+      .grid.cols-2{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">MS</div>
+      <div>
+        <div class="title">MSME Claims Prototype</div>
+        <div class="muted small">AI + Human verification flow (demo)</div>
+      </div>
+    </div>
+
+    <nav id="nav">
+      <button id="btnCustomer" class="active" aria-pressed="true" onclick="switchView('customer')">Customer</button>
+      <button id="btnOfficer" onclick="switchView('officer')">Officer</button>
+    </nav>
+  </header>
+
+  <main class="container" id="app">
+    <!-- CONTENT RENDERED BY JS -->
+  </main>
+
+  <footer>Prototype — UI only. Replace mocks with real AI/video/payment services for production.</footer>
+
+<script>
+/* -------------------------
+   Simple client-side state
+   ------------------------- */
+const state = {
+  view: 'customer', // 'customer' | 'officer'
+  step: 1,
+  claim: {
+    id: 'CLM-001',
+    status: 'Draft',
+    severity: null,
+    fraudRisk: null,
+    suggestedBracket: null,
+    finalPayout: null,
+    notes: '',
+    audit: [
+      `2025-09-09 18:30: Claim created (draft)`
+    ],
+    uploadedBlobURL: null,
+    filename: null,
+  }
+};
+
+/* utilities */
+function nowStamp() {
+  const d = new Date();
+  return d.toLocaleString();
+}
+function logAudit(msg){
+  state.claim.audit.unshift(`${nowStamp()}: ${msg}`);
+  render();
+}
+function randomAiResult(){
+  const severities = ['Minor','Moderate','Severe','Total Loss'];
+  const s = severities[Math.floor(Math.random()*severities.length)];
+  const bracket = s === 'Minor' ? '₹10k - ₹50k' : s === 'Moderate' ? '₹50k - ₹2L' : s === 'Severe' ? '₹2L - ₹10L' : '₹10L+';
+  const fraudRisk = (Math.random() > 0.88) ? 'High' : 'Low';
+  return {severity: s, suggestedBracket: bracket, fraudRisk};
+}
+
+/* view switching */
+function switchView(v){
+  state.view = v;
+  state.step = 1;
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(v==='customer'?'btnCustomer':'btnOfficer').classList.add('active');
+  render();
+}
+
+/* handlers */
+function handleFileInput(el){
+  const f = el.files[0];
+  if(!f) return;
+  state.claim.filename = f.name;
+  state.claim.uploadedBlobURL = URL.createObjectURL(f);
+  logAudit(`Uploaded evidence: ${f.name}`);
+}
+
+function runAiAnalysis(){
+  const res = randomAiResult();
+  state.claim.severity = res.severity;
+  state.claim.suggestedBracket = res.suggestedBracket;
+  state.claim.fraudRisk = res.fraudRisk;
+  state.claim.status = 'AI-Analyzed';
+  state.step = 2;
+  logAudit(`AI analysis completed — Severity: ${res.severity}, Fraud: ${res.fraudRisk}`);
+  render();
+}
+
+function scheduleCall(){
+  // simulate scheduling
+  state.claim.status = 'Scheduled for Video Call';
+  logAudit('Video verification scheduled (simulated)');
+  alert('Video call scheduled — in a real product officer would connect via video SDK.');
+  render();
+}
+
+function requestHumanReview(){
+  state.step = 3;
+  state.claim.status = 'Awaiting Human Review';
+  logAudit('Requested human review (assigned to officer)');
+  render();
+}
+
+function officerApprove(amount){
+  state.claim.finalPayout = amount;
+  state.claim.status = 'Approved';
+  logAudit(`Officer approved payout ${amount}`);
+  alert(`Claim ${state.claim.id} approved for ${amount} (payment simulated)`);
+  state.step = 4;
+  render();
+}
+
+function officerReject(){
+  state.claim.finalPayout = null;
+  state.claim.status = 'Rejected';
+  logAudit('Officer rejected claim');
+  state.step = 4;
+  render();
+}
+
+function officerAddNotes(txt){
+  state.claim.notes = txt;
+}
+
+function newClaim(){
+  const id = 'CLM-' + (Math.floor(Math.random()*900)+100);
+  state.claim = {
+    id, status:'Draft', severity:null, fraudRisk:null, suggestedBracket:null,
+    finalPayout:null, notes:'', audit:[`${nowStamp()}: Claim created (draft)`], uploadedBlobURL:null, filename:null
+  };
+  state.step = 1;
+  logAudit('New claim created (demo)');
+  render();
+}
+
+/* -------------------------
+   Render functions
+   ------------------------- */
+
+function render(){
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+
+  if(state.view === 'customer'){
+    renderCustomer(app);
+  } else {
+    renderOfficer(app);
+  }
+}
+
+function renderCustomer(root){
+  // Step 1: Upload
+  if(state.step === 1){
+    const card = makeCard();
+    card.innerHTML = `
+      <h2>1) Upload Evidence</h2>
+      <p class="lead">Upload a short video/photo of the damage and add a short description. Geo-tag & timestamp would be captured in production.</p>
+      <input type="file" accept="video/*,image/*" id="fileInput"/>
+      <div style="height:8px"></div>
+      <textarea id="desc" placeholder="Describe the damage (optional)"></textarea>
+      <div style="height:12px"></div>
+      <div style="display:flex;gap:10px">
+        <button class="btn primary" id="btnRunAI">Submit & Run AI Analysis</button>
+        <button class="btn ghost" id="btnSave">Save Draft</button>
+      </div>
+    `;
+    root.appendChild(card);
+
+    document.getElementById('fileInput').addEventListener('change', (e)=>handleFileInput(e.target));
+    document.getElementById('btnRunAI').addEventListener('click', ()=>{
+      if(!state.claim.uploadedBlobURL){
+        alert('Please upload a video or photo before running AI analysis (demo).');
+        return;
+      }
+      runAiAnalysis();
+    });
+    document.getElementById('btnSave').addEventListener('click', ()=>{ logAudit('Claim saved as draft (demo)'); alert('Saved (demo)'); });
+  }
+
+  // Step 2: AI results
+  if(state.step === 2){
+    const card = makeCard();
+    card.innerHTML = `
+      <h2>2) AI Pre-Screening Results</h2>
+      <div class="grid cols-3" style="margin-top:12px">
+        <div class="stat">
+          <div class="muted">Detected Severity</div>
+          <div style="margin-top:8px;font-weight:700">${state.claim.severity || '—'}</div>
+        </div>
+        <div class="stat">
+          <div class="muted">Suggested Claim Bracket</div>
+          <div style="margin-top:8px;font-weight:700">${state.claim.suggestedBracket || '—'}</div>
+        </div>
+        <div class="stat">
+          <div class="muted">Fraud Risk</div>
+          <div style="margin-top:8px;font-weight:700;color:${state.claim.fraudRisk==='High'?'var(--danger)':'var(--success)'}">${state.claim.fraudRisk || '—'}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;display:flex;gap:10px">
+        <button class="btn primary" id="btnReqHuman">Request Human Review</button>
+        <button class="btn ghost" id="btnBack">Back</button>
+      </div>
+    `;
+    root.appendChild(card);
+    document.getElementById('btnReqHuman').addEventListener('click', ()=>{
+      requestHumanReview();
+      scheduleCall();
+    });
+    document.getElementById('btnBack').addEventListener('click', ()=>{ state.step = 1; render(); });
+  }
+
+  // Step 3: Human verification (simulate video widget)
+  if(state.step === 3){
+    const card = makeCard();
+    card.innerHTML = `
+      <h2>3) Human Video Verification</h2>
+      <p class="lead">A claims officer will join a short live video call to verify the damage and confirm identity.</p>
+      <div style="margin-top:12px" class="card">
+        ${ state.claim.uploadedBlobURL ? `<div class="video-preview" id="vidBox">
+            ${state.claim.filename && state.claim.filename.toLowerCase().match(/(jpg|jpeg|png|gif)$/) ? `<img src="${state.claim.uploadedBlobURL}" style="width:100%;height:100%;object-fit:cover" />` : `<video src="${state.claim.uploadedBlobURL}" controls playsinline></video>`}
+          </div>` : `<div class="placeholder">No uploaded evidence available</div>`}
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:10px">
+        <button class="btn success" id="btnSchedule">Schedule Call (simulate)</button>
+        <button class="btn ghost" id="btnAgain">Request Re-inspection</button>
+      </div>
+    `;
+    root.appendChild(card);
+    document.getElementById('btnSchedule').addEventListener('click', ()=>{ scheduleCall(); state.step=4; render(); });
+    document.getElementById('btnAgain').addEventListener('click', ()=>{ state.step=2; logAudit('Customer requested re-inspection'); render();});
+  }
+
+  // Step 4: Claim status
+  if(state.step === 4){
+    const card = makeCard();
+    card.innerHTML = `
+      <h2>4) Claim Status</h2>
+      <p class="muted small">Claim ID: <strong>${state.claim.id}</strong></p>
+      <p class="muted small">Status: <strong>${state.claim.status}</strong></p>
+      <p class="muted small">Final Payout: <strong>${state.claim.finalPayout || 'Pending'}</strong></p>
+
+      <div style="margin-top:16px">
+        <button class="btn primary" id="btnNew">Create New Claim</button>
+      </div>
+
+      <div style="margin-top:16px">
+        <h3 class="small muted">Audit Trail</h3>
+        <div class="audit" style="margin-top:6px">${state.claim.audit.slice(0,6).join('<br>')}</div>
+      </div>
+    `;
+    root.appendChild(card);
+    document.getElementById('btnNew').addEventListener('click', ()=>{ newClaim(); });
+  }
+}
+
+function renderOfficer(root){
+  // Officer dashboard card
+  const dash = makeCard();
+  dash.innerHTML = `
+    <h2>Officer Dashboard</h2>
+    <p class="lead">Triage AI-flagged claims, join live verification, and finalize payouts.</p>
+    <div class="grid cols-3" style="margin-top:12px">
+      <div class="stat"><div class="muted">Incoming Claims</div><div style="margin-top:8px;font-weight:800">3</div></div>
+      <div class="stat"><div class="muted">High Fraud Alerts</div><div style="margin-top:8px;font-weight:800;color:var(--danger)">1</div></div>
+      <div class="stat"><div class="muted">Avg TAT</div><div style="margin-top:8px;font-weight:800">48 hrs</div></div>
+    </div>
+  `;
+  root.appendChild(dash);
+
+  // Open claim review
+  const claimCard = makeCard();
+  claimCard.innerHTML = `
+    <h3 style="margin-bottom:6px">Open Claim: <strong>${state.claim.id}</strong></h3>
+    <div class="grid cols-2" style="gap:18px">
+      <div>
+        <div style="margin-bottom:10px" class="muted small">Uploaded Evidence</div>
+        <div class="card" style="padding:8px">
+        ${ state.claim.uploadedBlobURL ? `<div class="video-preview">
+            ${state.claim.filename && state.claim.filename.toLowerCase().match(/(jpg|jpeg|png|gif)$/) ? `<img src="${state.claim.uploadedBlobURL}" style="width:100%;height:100%;object-fit:cover" />` : `<video src="${state.claim.uploadedBlobURL}" controls playsinline></video>`}
+          </div>` : `<div class="placeholder">No evidence uploaded</div>`}
+        </div>
+
+        <div style="margin-top:10px" class="muted small">AI Output</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <div style="flex:1;padding:10px;border-radius:8px;border:1px solid #eef6ff;background:#fbfdff">
+            <div class="small muted">Severity</div>
+            <div style="font-weight:700;margin-top:6px">${state.claim.severity || 'Not run'}</div>
+          </div>
+          <div style="flex:1;padding:10px;border-radius:8px;border:1px solid #eef6ff;background:#fbfdff">
+            <div class="small muted">Suggested Bracket</div>
+            <div style="font-weight:700;margin-top:6px">${state.claim.suggestedBracket || '—'}</div>
+          </div>
+        </div>
+        <div style="margin-top:8px" class="muted small">Fraud Risk: <strong style="color:${state.claim.fraudRisk==='High'?'var(--danger)':'var(--success)'}">${state.claim.fraudRisk || '—'}</strong></div>
+      </div>
+
+      <div>
+        <div class="muted small">Officer Notes</div>
+        <textarea id="offNotes" placeholder="Add observations from the video call..." style="margin-top:6px">${state.claim.notes||''}</textarea>
+
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn success" id="btnApproveHigh">Approve ₹3,50,000</button>
+          <button class="btn warn" id="btnApproveLow">Approve ₹1,50,000</button>
+          <button class="btn danger" id="btnReject">Reject</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="muted small">Audit Trail (recent)</div>
+          <div class="audit" style="margin-top:8px">${state.claim.audit.slice(0,8).join('<br>')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  root.appendChild(claimCard);
+
+  // wire buttons
+  setTimeout(()=>{
+    const notesEl = document.getElementById('offNotes');
+    if(notesEl) notesEl.oninput = (e)=>officerAddNotes(e.target.value);
+    const aHigh = document.getElementById('btnApproveHigh');
+    if(aHigh) aHigh.onclick = ()=>officerApprove('₹3,50,000');
+    const aLow = document.getElementById('btnApproveLow');
+    if(aLow) aLow.onclick = ()=>officerApprove('₹1,50,000');
+    const rej = document.getElementById('btnReject');
+    if(rej) rej.onclick = ()=>officerReject();
+  },50);
+}
+
+/* small helper to create consistent card element */
+function makeCard(){
+  const d = document.createElement('section');
+  d.className = 'card';
+  d.style.marginBottom = '14px';
+  return d;
+}
+
+/* initial render */
+render();
+
+</script>
+</body>
+</html>
